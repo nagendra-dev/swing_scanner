@@ -1,5 +1,6 @@
 import io
 import time
+import traceback
 from pathlib import Path
 import numpy as np
 import pandas as pd
@@ -14,8 +15,8 @@ st.set_page_config(
     layout="wide",
 )
 
-CACHE_DIR = Path(".scanner_cache")
-CACHE_DIR.mkdir(exist_ok=True)
+CACHE_DIR = Path("/tmp/scanner_cache")
+CACHE_DIR.mkdir(parents=True, exist_ok=True)
 
 INDEX_CSV_URLS: dict[str, str] = {
     "Nifty 500": "https://www.niftyindices.com/IndexConstituent/ind_nifty500list.csv",
@@ -180,14 +181,14 @@ def load_index_universe(index_name: str) -> tuple[dict[str, str], str]:
     url = INDEX_CSV_URLS.get(index_name)
 
     headers = {
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+        "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36",
         "Accept": "text/csv,application/xhtml+xml,*/*",
         "Referer": "https://www.niftyindices.com/",
     }
 
     if url:
         try:
-            resp = requests.get(url, headers=headers, timeout=15)
+            resp = requests.get(url, headers=headers, timeout=12)
             resp.raise_for_status()
             df = pd.read_csv(io.StringIO(resp.text))
             sym_col = next((c for c in df.columns if "symbol" in c.lower()), None)
@@ -221,7 +222,7 @@ def load_index_universe(index_name: str) -> tuple[dict[str, str], str]:
         except Exception:
             pass
 
-    return FALLBACK_WATCHLIST.copy(), "Fallback subset (remote NSE CSV blocked/offline)"
+    return FALLBACK_WATCHLIST.copy(), "Fallback subset (remote NSE CSV unavailable)"
 
 
 # ---------------------------------------------------------------------------
@@ -264,8 +265,8 @@ def compute_indicators(df: pd.DataFrame) -> pd.DataFrame:
 @st.cache_data(ttl=3600, show_spinner="Scanning NSE universe in batches...")
 def fetch_market_data_chunked(
     tickers: tuple[str, ...],
-    batch_size: int = 60,
-    pause_sec: float = 0.6,
+    batch_size: int = 50,
+    pause_sec: float = 0.5,
 ) -> dict[str, pd.DataFrame]:
     data_map: dict[str, pd.DataFrame] = {}
     required = {"Open", "High", "Low", "Close", "Volume"}
@@ -279,7 +280,7 @@ def fetch_market_data_chunked(
                 interval="1d",
                 group_by="ticker",
                 auto_adjust=True,
-                threads=True,
+                threads=False,
                 progress=False,
             )
         except Exception:
@@ -480,9 +481,137 @@ def render_column_guide_page() -> None:
             for g in filtered
         ]
     )
-    st.dataframe(summary_df, use_container_width=True, hide_index=True)
+    st.dataframe(summary_df, width="stretch", hide_index=True)
 
     st.divider()
     for item in filtered:
         with st.expander(f"{item['Column']}  ·  {item['Category']}"):
-            st.write
+            st.write(f"**What it indicates:** {item['What It Indicates']}")
+            st.write(f"**How to read it:** {item['How to Read It']}")
+            st.markdown(f"[{item['Link Label']}]({item['Learn More']})")
+
+
+# ---------------------------------------------------------------------------
+# 5. Navigation & Sidebar Controls (Upgraded Best-Practice Defaults)
+# ---------------------------------------------------------------------------
+def main() -> None:
+    page = st.sidebar.radio("Navigation", ["Scanner", "Column Guide & Learn"], index=0)
+
+    st.sidebar.header("1. Stock Universe")
+    index_choice = st.sidebar.selectbox(
+        "NSE Index Source",
+        options=["Nifty 500", "Nifty 200", "Nifty 100", "Nifty 50"],
+        index=1,
+    )
+    uploaded_csv = st.sidebar.file_uploader("Override with CSV (Ticker,Sector)", type="csv")
+    extra_tickers = st.sidebar.text_area("Add Extra Tickers (.NS)", placeholder="BEL.NS, HAL.NS")
+
+    universe, source_label = load_index_universe(index_choice)
+    if uploaded_csv is not None:
+        udf = pd.read_csv(uploaded_csv)
+        cols = {c.lower(): c for c in udf.columns}
+        if "ticker" in cols:
+            t_col = cols["ticker"]
+            s_col = cols.get("sector") or cols.get("industry")
+            universe = {
+                (s if s.endswith(".NS") else f"{s}.NS"): (str(r[s_col]).strip() if s_col else "Custom")
+                for _, r in udf.iterrows()
+                if (s := str(r[t_col]).strip().upper())
+            }
+            source_label = f"Uploaded CSV ({len(universe)} stocks)"
+
+    for raw in extra_tickers.split(","):
+        sym = raw.strip().upper()
+        if sym:
+            ticker = sym if sym.endswith(".NS") else f"{sym}.NS"
+            universe.setdefault(ticker, "Custom")
+
+    st.sidebar.header("2. Liquidity & Trend Gates")
+    min_price = st.sidebar.number_input("Min Stock Price (₹)", min_value=10.0, max_value=5000.0, value=100.0, step=50.0)
+    min_turnover_cr = st.sidebar.number_input("Min 20D Avg Turnover (₹ Cr)", min_value=0.0, max_value=500.0, value=25.0, step=5.0)
+    require_200_sma = st.sidebar.checkbox("Require Price > 200 SMA (Uptrend)", value=True)
+
+    st.sidebar.header("3. Strategy & Risk")
+    strategy = st.sidebar.selectbox("Strategy Preset", ["Pullback to 20 EMA", "Momentum Breakout", "Oversold Bounce (RSI < 35)"])
+    sectors = sorted(set(universe.values()))
+    selected_sectors = st.sidebar.multiselect("Sectors", options=sectors, default=sectors)
+    max_stocks = st.sidebar.slider("Max Stocks to Display", 5, 25, 10)
+    rsi_min, rsi_max = st.sidebar.slider("14-Day RSI Range", 10.0, 90.0, (40.0, 58.0), 1.0)
+    min_vol_ratio = st.sidebar.slider("Min Volume Ratio", 0.3, 3.0, 1.2, 0.1)
+    target_mult = st.sidebar.slider("Target ATR Multiplier", 1.0, 6.0, 3.0, 0.5)
+    sl_mult = st.sidebar.slider("Stop-Loss ATR Multiplier", 0.5, 4.0, 1.5, 0.5)
+    capital = st.sidebar.number_input("Account Capital (₹)", 10000.0, 100000000.0, 100000.0, 10000.0)
+    risk_pct = st.sidebar.number_input("Risk per Trade (%)", 0.25, 10.0, 1.0, 0.25)
+
+    if page == "Column Guide & Learn":
+        render_column_guide_page()
+        return
+
+    st.title("Dynamic NSE Swing Trading Scanner")
+    st.caption(f"Universe: **{source_label}** · Preset: **{strategy}** · 200 SMA Gate: **{'ON' if require_200_sma else 'OFF'}**")
+
+    active_sectors = [s for s in selected_sectors if s in sectors] or sectors
+    tickers_to_scan = tuple(t for t, sec in universe.items() if sec in active_sectors)
+
+    data_map = fetch_market_data_chunked(tickers_to_scan)
+
+    if not data_map:
+        st.warning("yfinance returned no market bars for this scan (often temporary rate limiting on shared cloud IPs). Try Clear Cache & Reboot or switch index.")
+
+    rows = []
+    for t in tickers_to_scan:
+        df = data_map.get(t)
+        if df is None or df.empty:
+            continue
+        res = score_stock(
+            t, universe[t], df, strategy, rsi_min, rsi_max, min_vol_ratio,
+            min_price, min_turnover_cr, require_200_sma, target_mult, sl_mult, capital, risk_pct,
+        )
+        if res:
+            rows.append(res)
+
+    results_df = pd.DataFrame(rows)
+    if not results_df.empty:
+        results_df = results_df.sort_values(["Signal Score", "Expected Profit (%)"], ascending=[False, False]).reset_index(drop=True)
+    top_df = results_df.head(max_stocks) if not results_df.empty else pd.DataFrame()
+
+    k1, k2, k3, k4 = st.columns(4)
+    k1.metric("Universe Loaded", f"{len(data_map)} / {len(tickers_to_scan)}")
+    k2.metric("Matching Setups", f"{len(results_df)}")
+    k3.metric("Avg Expected Return", f"{top_df['Expected Profit (%)'].mean():+.2f}%" if not top_df.empty else "0.00%")
+    if not results_df.empty:
+        top_sec = results_df.groupby("Sector")["Expected Profit (%)"].mean().sort_values(ascending=False)
+        k4.metric("Top Sector", f"{top_sec.index[0]} ({top_sec.iloc[0]:+.1f}%)")
+    else:
+        k4.metric("Top Sector", "N/A")
+
+    if top_df.empty:
+        st.info("No stocks passed all filters. Uncheck 200 SMA gate, lower turnover, or widen RSI/Volume.")
+    else:
+        cols = [
+            "Ticker", "Sector", "Signal Score", "Current Price (₹)", "Suggested Buy Zone (₹)",
+            "Target Sell Price (₹)", "Stop-Loss Price (₹)", "Expected Profit (%)", "R:R Ratio",
+            "3M Return (%)", "Turnover (₹Cr)", "Suggested Qty", "Estimated Hold Duration",
+            "RSI (14)", "Vol Ratio", "Setup Reason",
+        ]
+        st.dataframe(top_df[cols], width="stretch", hide_index=True)
+        st.download_button(
+            "Download Filtered Setups (CSV)",
+            top_df[cols].to_csv(index=False).encode("utf-8"),
+            file_name="dynamic_nse_swing_setups.csv",
+            mime="text/csv",
+        )
+
+        labels = [f"{r['Ticker']} — {r['Sector']} (Score {r['Signal Score']})" for _, r in top_df.iterrows()]
+        pick = st.selectbox("Inspect Chart", labels)
+        picked_row = top_df.iloc[labels.index(pick)]
+        st.plotly_chart(build_chart(picked_row["Ticker"], picked_row["Sector"], data_map[picked_row["Full_Ticker"]], picked_row), width="stretch")
+
+    st.caption("Educational & research use only — not SEBI-registered investment advice.")
+
+
+try:
+    main()
+except Exception:
+    st.error("App hit an unexpected runtime error. Details below:")
+    st.code(traceback.format_exc())
