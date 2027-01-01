@@ -24,7 +24,6 @@ INDEX_CSV_URLS: dict[str, str] = {
     "Nifty 50": "https://nsearchives.nseindia.com/content/indices/ind_nifty50list.csv",
 }
 
-# Fallback only used if remote fetch fails AND no cached/uploaded list exists
 FALLBACK_WATCHLIST: dict[str, str] = {
     "RELIANCE.NS": "Energy",
     "TCS.NS": "IT",
@@ -39,6 +38,137 @@ FALLBACK_WATCHLIST: dict[str, str] = {
     "M&M.NS": "Auto",
     "TATASTEEL.NS": "Metals",
 }
+
+COLUMN_GUIDES: list[dict[str, str]] = [
+    {
+        "Column": "Ticker",
+        "Category": "Identification",
+        "What It Indicates": "NSE trading symbol (without the .NS suffix used by Yahoo Finance).",
+        "How to Read It": "Cross-check corporate actions, earnings dates, or circuit limits before placing orders.",
+        "Learn More": "https://www.nseindia.com/",
+        "Link Label": "NSE India",
+    },
+    {
+        "Column": "Sector",
+        "Category": "Identification",
+        "What It Indicates": "Industry/sector classification from the NSE index constituent file or uploaded CSV.",
+        "How to Read It": "Avoid stacking 4–5 open swing trades in the same sector so one macro shock doesn't hit all positions.",
+        "Learn More": "https://www.niftyindices.com/",
+        "Link Label": "Nifty Indices",
+    },
+    {
+        "Column": "Signal Score",
+        "Category": "Ranking",
+        "What It Indicates": "Composite 0–100 score combining trend alignment, pullback/breakout proximity, RSI sweet spot, 3M momentum, and volume.",
+        "How to Read It": "Prefer 65+ for A-grade setups; treat 40–60 as watch-only and <40 as weak/counter-trend.",
+        "Learn More": "https://www.bitbase.com/academy/sma-vs-ema",
+        "Link Label": "Moving Averages Guide",
+    },
+    {
+        "Column": "Current Price (₹)",
+        "Category": "Execution",
+        "What It Indicates": "Latest adjusted daily closing price from yfinance.",
+        "How to Read It": "Use as your reference anchor; compare against live order-book LTP at market open.",
+        "Learn More": "https://www.nseindia.com/",
+        "Link Label": "NSE Market Data",
+    },
+    {
+        "Column": "Suggested Buy Zone (₹)",
+        "Category": "Execution",
+        "What It Indicates": "Indicative entry band around 20 EMA (pullbacks), breakout level, or bounce zone.",
+        "How to Read It": "If spot is already above the band, wait for a retest rather than chasing green candles.",
+        "Learn More": "https://www.bitbase.com/academy/sma-vs-ema",
+        "Link Label": "EMA vs SMA",
+    },
+    {
+        "Column": "Target Sell Price (₹)",
+        "Category": "Exits",
+        "What It Indicates": "Volatility-based profit target: Entry + (Target ATR Multiplier × ATR 14).",
+        "How to Read It": "Consider partial booking near 1.5x–2.0x ATR if momentum stalls before the full target.",
+        "Learn More": "https://www.fidelity.com/learning-center/trading-investing/technical-analysis/technical-indicator-guide/atr",
+        "Link Label": "Fidelity ATR Guide",
+    },
+    {
+        "Column": "Stop-Loss Price (₹)",
+        "Category": "Risk",
+        "What It Indicates": "Invalidation level: Entry − (Stop-Loss ATR Multiplier × ATR 14).",
+        "How to Read It": "Adapts to each stock's noise level better than a flat percentage stop.",
+        "Learn More": "https://groww.in/blog/average-true-range-atr",
+        "Link Label": "Groww ATR Guide",
+    },
+    {
+        "Column": "Expected Profit (%)",
+        "Category": "Exits",
+        "What It Indicates": "Percentage gain from reference entry to Target Sell Price.",
+        "How to Read It": "Compare against brokerage, STT, stamp duty, and exchange charges so net payoff stays worthwhile.",
+        "Learn More": "https://groww.in/blog/average-true-range-atr",
+        "Link Label": "ATR Targets",
+    },
+    {
+        "Column": "R:R Ratio",
+        "Category": "Risk",
+        "What It Indicates": "Reward-to-risk multiple: (Target − Entry) ÷ (Entry − Stop-Loss).",
+        "How to Read It": "2.0x or higher gives positive expectancy even with a moderate win rate.",
+        "Learn More": "https://www.fidelity.com/learning-center/trading-investing/technical-analysis/technical-indicator-guide/atr",
+        "Link Label": "Risk & ATR",
+    },
+    {
+        "Column": "3M Return (%)",
+        "Category": "Trend",
+        "What It Indicates": "Price return over the past ~63 trading days.",
+        "How to Read It": "Positive 3M return confirms leadership; deeply negative values often signal catching a falling knife.",
+        "Learn More": "https://www.fidelity.com/learning-center/trading-investing/technical-analysis/technical-indicator-guide/RSI",
+        "Link Label": "Momentum Basics",
+    },
+    {
+        "Column": "Turnover (₹Cr)",
+        "Category": "Liquidity",
+        "What It Indicates": "20-day average daily traded value (Price × Volume) in crores of rupees.",
+        "How to Read It": "Higher turnover (₹25Cr+) reduces slippage and bid-ask spread friction.",
+        "Learn More": "https://www.nseindia.com/",
+        "Link Label": "NSE Liquidity",
+    },
+    {
+        "Column": "Suggested Qty",
+        "Category": "Risk",
+        "What It Indicates": "Share count sized so a full stop-loss hit equals your configured Risk % of capital.",
+        "How to Read It": "Verify total capital required (Qty × Price) fits within your margin/cash balance.",
+        "Learn More": "https://www.fidelity.com/learning-center/trading-investing/technical-analysis/technical-indicator-guide/atr",
+        "Link Label": "Position Sizing",
+    },
+    {
+        "Column": "Estimated Hold Duration",
+        "Category": "Exits",
+        "What It Indicates": "Rough holding window derived by dividing target distance by daily ATR (14).",
+        "How to Read It": "Actual hold times expand or contract with earnings, sector rotation, and Nifty trend.",
+        "Learn More": "https://www.fidelity.com/learning-center/trading-investing/technical-analysis/technical-indicator-guide/atr",
+        "Link Label": "Volatility Cycles",
+    },
+    {
+        "Column": "RSI (14)",
+        "Category": "Momentum",
+        "What It Indicates": "Wilder 14-day Relative Strength Index (0–100) measuring speed/magnitude of recent moves.",
+        "How to Read It": "40–58 often marks healthy uptrend pullbacks; >70 can be overbought, <30 oversold.",
+        "Learn More": "https://www.fidelity.com/learning-center/trading-investing/technical-analysis/technical-indicator-guide/RSI",
+        "Link Label": "Fidelity RSI Guide",
+    },
+    {
+        "Column": "Vol Ratio",
+        "Category": "Liquidity",
+        "What It Indicates": "Latest session volume divided by its 20-day average volume.",
+        "How to Read It": "1.2x–2.5x supports participation; extreme spikes (>5x) warrant checking news, earnings, or block deals.",
+        "Learn More": "https://groww.in/blog/average-true-range-atr",
+        "Link Label": "Volume & Volatility",
+    },
+    {
+        "Column": "Setup Reason",
+        "Category": "Ranking",
+        "What It Indicates": "Concise text summary of the momentum, RSI, and moving-average context behind the row.",
+        "How to Read It": "Always confirm visually on the 6-month candlestick chart before entering.",
+        "Learn More": "https://www.bitbase.com/academy/sma-vs-ema",
+        "Link Label": "Chart Context",
+    },
+]
 
 
 # ---------------------------------------------------------------------------
@@ -129,7 +259,7 @@ def compute_indicators(df: pd.DataFrame) -> pd.DataFrame:
 
 
 # ---------------------------------------------------------------------------
-# 3. Chunked Market Data Fetcher (Reduces Rate Limits on Large Universes)
+# 3. Chunked Market Data Fetcher
 # ---------------------------------------------------------------------------
 @st.cache_data(ttl=3600, show_spinner="Scanning NSE universe in batches...")
 def fetch_market_data_chunked(
@@ -214,6 +344,7 @@ def score_stock(
     min_vol_ratio: float,
     min_price: float,
     min_turnover_cr: float,
+    require_200_sma: bool,
     target_mult: float,
     sl_mult: float,
     capital: float,
@@ -223,7 +354,6 @@ def score_stock(
     close = float(latest["Close"])
     turnover_cr = float(latest["TURNOVER_20D"]) / 1e7 if pd.notna(latest["TURNOVER_20D"]) else 0.0
 
-    # Liquidity & price gates (prevents illiquid traps)
     if close < min_price or turnover_cr < min_turnover_cr:
         return None
 
@@ -237,6 +367,9 @@ def score_stock(
     ret_3m = float(latest["RET_3M"]) if pd.notna(latest["RET_3M"]) else 0.0
 
     if vol_ratio < min_vol_ratio:
+        return None
+
+    if require_200_sma and strategy != "Oversold Bounce (RSI < 35)" and close < sma200:
         return None
 
     if strategy == "Pullback to 20 EMA":
@@ -318,112 +451,38 @@ def build_chart(ticker: str, sector: str, df: pd.DataFrame, row: pd.Series) -> g
     return fig
 
 
-# ---------------------------------------------------------------------------
-# 5. Sidebar Controls (Dynamic Universe + Strategy + Liquidity)
-# ---------------------------------------------------------------------------
-st.sidebar.header("1. Stock Universe")
-index_choice = st.sidebar.selectbox(
-    "NSE Index Source",
-    options=["Nifty 500", "Nifty 200", "Nifty 100", "Nifty 50"],
-    index=0,
-)
-uploaded_csv = st.sidebar.file_uploader("Override with CSV (Ticker,Sector)", type="csv")
-extra_tickers = st.sidebar.text_area("Add Extra Tickers (.NS)", placeholder="BEL.NS, HAL.NS")
+def render_column_guide_page() -> None:
+    st.title("Column Guide & Indicator Reference")
+    st.caption("What every exported column means, how swing traders interpret it, and reference links.")
 
-universe, source_label = load_index_universe(index_choice)
-if uploaded_csv is not None:
-    udf = pd.read_csv(uploaded_csv)
-    cols = {c.lower(): c for c in udf.columns}
-    if "ticker" in cols:
-        t_col = cols["ticker"]
-        s_col = cols.get("sector") or cols.get("industry")
-        universe = {
-            (s if s.endswith(".NS") else f"{s}.NS"): (str(r[s_col]).strip() if s_col else "Custom")
-            for _, r in udf.iterrows()
-            if (s := str(r[t_col]).strip().upper())
-        }
-        source_label = f"Uploaded CSV ({len(universe)} stocks)"
+    categories = ["All"] + sorted({item["Category"] for item in COLUMN_GUIDES})
+    selected_cat = st.selectbox("Filter by category", categories)
+    search_q = st.text_input("Search column or indicator", placeholder="e.g., ATR, RSI, Turnover")
 
-for raw in extra_tickers.split(","):
-    sym = raw.strip().upper()
-    if sym:
-        ticker = sym if sym.endswith(".NS") else f"{sym}.NS"
-        universe.setdefault(ticker, "Custom")
-
-st.sidebar.header("2. Liquidity Gates")
-min_price = st.sidebar.number_input("Min Stock Price (₹)", min_value=10.0, max_value=5000.0, value=100.0, step=50.0)
-min_turnover_cr = st.sidebar.number_input("Min 20D Avg Turnover (₹ Cr)", min_value=0.0, max_value=500.0, value=15.0, step=5.0)
-
-st.sidebar.header("3. Strategy & Risk")
-strategy = st.sidebar.selectbox("Strategy Preset", ["Pullback to 20 EMA", "Momentum Breakout", "Oversold Bounce (RSI < 35)"])
-sectors = sorted(set(universe.values()))
-selected_sectors = st.sidebar.multiselect("Sectors", options=sectors, default=sectors)
-max_stocks = st.sidebar.slider("Max Stocks to Display", 5, 25, 10)
-rsi_min, rsi_max = st.sidebar.slider("14-Day RSI Range", 10.0, 90.0, (35.0, 65.0), 1.0)
-min_vol_ratio = st.sidebar.slider("Min Volume Ratio", 0.3, 3.0, 1.0, 0.1)
-target_mult = st.sidebar.slider("Target ATR Multiplier", 1.0, 6.0, 3.0, 0.5)
-sl_mult = st.sidebar.slider("Stop-Loss ATR Multiplier", 0.5, 4.0, 1.5, 0.5)
-capital = st.sidebar.number_input("Account Capital (₹)", 10000.0, 100000000.0, 100000.0, 10000.0)
-risk_pct = st.sidebar.number_input("Risk per Trade (%)", 0.25, 10.0, 1.0, 0.25)
-
-# ---------------------------------------------------------------------------
-# 6. Scan & Render
-# ---------------------------------------------------------------------------
-st.title("Dynamic NSE Swing Trading Scanner")
-st.caption(f"Universe: **{source_label}** · Preset: **{strategy}**")
-
-active_sectors = selected_sectors if selected_sectors else sectors
-tickers_to_scan = tuple(t for t, sec in universe.items() if sec in active_sectors)
-
-data_map = fetch_market_data_chunked(tickers_to_scan)
-
-rows = []
-for t in tickers_to_scan:
-    df = data_map.get(t)
-    if df is None or df.empty:
-        continue
-    res = score_stock(
-        t, universe[t], df, strategy, rsi_min, rsi_max, min_vol_ratio,
-        min_price, min_turnover_cr, target_mult, sl_mult, capital, risk_pct,
-    )
-    if res:
-        rows.append(res)
-
-results_df = pd.DataFrame(rows)
-if not results_df.empty:
-    results_df = results_df.sort_values(["Signal Score", "Expected Profit (%)"], ascending=[False, False]).reset_index(drop=True)
-top_df = results_df.head(max_stocks) if not results_df.empty else pd.DataFrame()
-
-k1, k2, k3, k4 = st.columns(4)
-k1.metric("Universe Loaded", f"{len(data_map)} / {len(tickers_to_scan)}")
-k2.metric("Matching Setups", f"{len(results_df)}")
-k3.metric("Avg Expected Return", f"{top_df['Expected Profit (%)'].mean():+.2f}%" if not top_df.empty else "0.00%")
-if not results_df.empty:
-    top_sec = results_df.groupby("Sector")["Expected Profit (%)"].mean().sort_values(ascending=False)
-    k4.metric("Top Sector", f"{top_sec.index[0]} ({top_sec.iloc[0]:+.1f}%)")
-else:
-    k4.metric("Top Sector", "N/A")
-
-if top_df.empty:
-    st.info("No stocks passed all filters. Lower Minimum Turnover or widen RSI/Volume.")
-else:
-    cols = [
-        "Ticker", "Sector", "Signal Score", "Current Price (₹)", "Suggested Buy Zone (₹)",
-        "Target Sell Price (₹)", "Stop-Loss Price (₹)", "Expected Profit (%)", "R:R Ratio",
-        "3M Return (%)", "Turnover (₹Cr)", "Suggested Qty", "Estimated Hold Duration",
-        "RSI (14)", "Vol Ratio", "Setup Reason",
+    filtered = [
+        item for item in COLUMN_GUIDES
+        if (selected_cat == "All" or item["Category"] == selected_cat)
+        and (
+            not search_q.strip()
+            or search_q.lower() in item["Column"].lower()
+            or search_q.lower() in item["What It Indicates"].lower()
+        )
     ]
-    st.dataframe(top_df[cols], use_container_width=True, hide_index=True)
-    st.download_button(
-        "Download Filtered Setups (CSV)",
-        top_df[cols].to_csv(index=False).encode("utf-8"),
-        file_name="dynamic_nse_swing_setups.csv",
-        mime="text/csv",
+
+    summary_df = pd.DataFrame(
+        [
+            {
+                "Column": g["Column"],
+                "Category": g["Category"],
+                "What It Indicates": g["What It Indicates"],
+                "How to Read It": g["How to Read It"],
+            }
+            for g in filtered
+        ]
     )
+    st.dataframe(summary_df, use_container_width=True, hide_index=True)
 
-    labels = [f"{r['Ticker']} — {r['Sector']} (Score {r['Signal Score']})" for _, r in top_df.iterrows()]
-    pick = st.selectbox("Inspect Chart", labels)
-    picked_row = top_df.iloc[labels.index(pick)]
-    st.plotly_chart(build_chart(picked_row["Ticker"], picked_row["Sector"], data_map[picked_row["Full_Ticker"]], picked_row), use_container_width=True)
-
-st.caption("Educational & research use only — not SEBI-registered investment advice.")
+    st.divider()
+    for item in filtered:
+        with st.expander(f"{item['Column']}  ·  {item['Category']}"):
+            st.write
